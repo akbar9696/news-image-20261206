@@ -216,6 +216,104 @@ SCENES = {"spy": scene_spy, "rocket": scene_rocket,
           "ship": scene_ship, "ball": scene_ball, "talks": scene_talks}
 
 
+def draw_scene(name, s):
+    """Render a TOP scene at its native 130px, then scale to s.
+
+    Scenes are drawn with hard-coded coordinates up to ~130px, so they
+    are drawn once on a scratch image and resized (NEAREST keeps the
+    flat look) instead of being redrawn at a smaller size.
+    """
+    tmp = Image.new("RGB", (131, 131), (0, 0, 0))
+    td = ImageDraw.Draw(tmp)
+    SCENES[name](td, 0, 0, 130)
+    return tmp.resize((s, s), Image.NEAREST)
+
+
+# ---------------------------------------------------------------- map
+# Schematic world map ("WHERE IT HAPPENED"): continents as flat blobs
+# in equirectangular projection, red numbered pins on the day's main
+# story locations. Coordinates are (lon, lat).
+MAP_X, MAP_Y, MAP_W, MAP_H = MARGIN, 825, 330, 110
+
+
+def _mx(lon):
+    return MAP_X + (lon + 180.0) / 360.0 * MAP_W
+
+
+def _my(lat):
+    return MAP_Y + (76.0 - lat) / 132.0 * MAP_H
+
+
+CONTINENTS = [
+    [(-168, 65), (-150, 70), (-128, 71), (-108, 68), (-95, 64),
+     (-85, 60), (-75, 55), (-70, 45), (-76, 35), (-81, 26),
+     (-88, 21), (-97, 16), (-105, 20), (-112, 25), (-117, 32),
+     (-124, 40), (-132, 52), (-145, 60), (-158, 58), (-165, 62)],
+    [(-80, 10), (-72, 12), (-62, 9), (-52, 4), (-42, -3), (-35, -8),
+     (-40, -18), (-48, -27), (-58, -34), (-66, -40), (-71, -35),
+     (-73, -25), (-76, -15), (-80, -3)],
+    [(-17, 15), (-16, 24), (-10, 30), (-5, 35), (5, 37), (10, 35),
+     (20, 32), (30, 31), (35, 28), (43, 12), (51, 10), (48, 2),
+     (40, -8), (35, -18), (30, -28), (20, -35), (15, -30), (12, -18),
+     (13, -8), (9, 4), (4, 6), (-8, 4), (-14, 8)],
+    [(-10, 36), (-8, 43), (-2, 48), (2, 51), (6, 54), (10, 58),
+     (18, 56), (22, 58), (28, 60), (32, 64), (42, 68), (55, 68),
+     (68, 72), (85, 75), (105, 76), (125, 72), (145, 72), (162, 70),
+     (178, 65), (170, 60), (160, 55), (158, 50), (142, 44), (140, 38),
+     (130, 34), (127, 33), (122, 30), (120, 22), (110, 18), (105, 8),
+     (100, 7), (96, 14), (90, 22), (85, 19), (80, 13), (77, 8),
+     (73, 18), (67, 24), (61, 25), (57, 27), (52, 28), (49, 30),
+     (44, 34), (41, 38), (36, 36), (30, 36), (26, 38), (22, 40),
+     (18, 42), (14, 44), (10, 44), (6, 42), (2, 40), (-2, 37),
+     (-6, 36)],
+    [(113, -22), (114, -30), (116, -34), (124, -33), (130, -32),
+     (136, -35), (140, -38), (146, -39), (150, -37), (153, -32),
+     (150, -26), (146, -19), (142, -11), (137, -12), (135, -15),
+     (130, -13), (126, -14), (122, -17), (118, -20)],
+    [(-5, 50), (-3, 53), (-5, 56), (-2, 58), (0, 53), (-1, 51)],
+    [(130, 31), (132, 33), (135, 34), (138, 35), (140, 38), (141, 41),
+     (143, 43), (141, 44), (139, 40), (137, 37), (133, 34)],
+    [(-45, 60), (-38, 62), (-28, 66), (-22, 70), (-28, 74), (-38, 76),
+     (-50, 74), (-55, 68), (-52, 63)],
+]
+
+# (number, lon, lat, label, label dx, label dy, anchor)
+# Label offsets are hand-tuned so no two labels or pins collide.
+MAP_PINS = [
+    (1, -120.6, 34.6, "Vandenberg", -22, 9, "left"),
+    (2, -84.4, 33.7, "Atlanta", 8, -4, "left"),
+    (3, -0.1, 51.5, "London", 8, -4, "left"),
+    (4, 51.5, 25.3, "Doha", -8, 9, "left"),
+    (5, 116.7, 20.7, "Pratas", 8, -4, "left"),
+    (6, 115.2, -8.6, "Bali", -14, 11, "left"),
+    (7, 125.6, -8.5, "Dili", 14, 11, "left"),
+    (8, 77.2, 28.6, "Delhi", -12, -13, "left"),
+]
+
+
+def draw_map(d):
+    """Draw the WHERE IT HAPPENED mini world map inside its panel."""
+    d.rectangle([MAP_X, MAP_Y, MAP_X + MAP_W, MAP_Y + MAP_H],
+                fill=(214, 231, 238), outline=PANEL_LINE, width=1)
+    land = (150, 172, 150)
+    for poly in CONTINENTS:
+        pts = [(_mx(lon), _my(lat)) for lon, lat in poly]
+        d.polygon(pts, fill=land)
+    f_lab = font(SANS_B, 7)
+    f_num = font(SANS_B, 7)
+    for num, lon, lat, label, dx, dy, anchor in MAP_PINS:
+        px, py = int(_mx(lon)), int(_my(lat))
+        d.ellipse([px - 5, py - 5, px + 5, py + 5], fill=RED,
+                  outline=(255, 255, 255), width=1)
+        n = str(num)
+        d.text((px - d.textlength(n, font=f_num) / 2, py - 4), n,
+               font=f_num, fill=(255, 255, 255))
+        lx = px + dx
+        if anchor == "right":
+            lx -= d.textlength(label, font=f_lab)
+        d.text((lx, py + dy), label, font=f_lab, fill=INK)
+
+
 def ten_scene(d, x, y, kind, color):
     """38x38 coloured scene panel with a white pictogram (TEN rows)."""
     d.rectangle([x, y, x + 38, y + 38], fill=color)
@@ -461,30 +559,30 @@ def draw():
     widths = [int(d.textlength(c[0], font=f_chip)) + 12 for c in chips]
     total = sum(widths) + 6 * (len(chips) - 1)
     cx = (W - total) // 2
-    cy = y + 96
+    cy = y + 92
     for (label, fill), w in zip(chips, widths):
         d.rounded_rectangle([cx, cy, cx + w, cy + 14], radius=3, fill=fill)
         d.text((cx + 6, cy + 2), label, font=f_chip, fill=(255, 255, 255))
         cx += w + 6
     f_tick = font(SANS_B, 12)
     t = "MI6: 600,000 dead  ·  SpaceX launches NROL-132  ·  China fires water cannon"
-    d.text(((W - d.textlength(t, font=f_tick)) / 2, y + 114), t,
+    d.text(((W - d.textlength(t, font=f_tick)) / 2, y + 108), t,
            font=f_tick, fill=RED)
     f_tag = font(SANS_O, 10)
     t = "Every story first reported on Sunday 6 December 2026 — in at least one time zone"
-    d.text(((W - d.textlength(t, font=f_tag)) / 2, y + 128), t, font=f_tag,
+    d.text(((W - d.textlength(t, font=f_tag)) / 2, y + 121), t, font=f_tag,
            fill=SOFT)
-    d.line([MARGIN, y + 140, W - MARGIN, y + 140], fill=RULE, width=3)
+    d.line([MARGIN, y + 133, W - MARGIN, y + 133], fill=RULE, width=3)
 
     # ---- TOP 4 (2x2)
-    top_y = 158
-    pw, ph, gap = 493, 132, 10
+    top_y = 151
+    pw, ph, gap = 493, 116, 10
     for i, (scene, kicker, head, why, src, bdg) in enumerate(TOP):
         px = MARGIN + (i % 2) * (pw + gap)
         py = top_y + (i // 2) * (ph + 6)
         d.rectangle([px, py, px + pw, py + ph], fill=PANEL,
                     outline=PANEL_LINE, width=1)
-        SCENES[scene](d, px + 1, py + 1, ph - 2)
+        img.paste(draw_scene(scene, ph - 2), (px + 1, py + 1))
         tx = px + ph + 8
         twd = pw - ph - 14
         d.text((tx, py + 6), kicker, font=font(SANS_B, 10), fill=RED)
@@ -504,10 +602,10 @@ def draw():
         badge(d, px + pw - 6 - bw, sy - 1, bdg)
 
     # ---- THE TEN
-    ten_y = 436
+    ten_y = 397
     section_head(d, MARGIN, ten_y, CW, "THE TEN",
                  "numbered 1–10 · source + certainty on every story")
-    cell_w, cell_h = 493, 43
+    cell_w, cell_h = 493, 41
     for i, (kind, color, head, why, src, bdg) in enumerate(TEN):
         cx = MARGIN + (i % 2) * (cell_w + gap)
         cy = ten_y + 20 + (i // 2) * cell_h
@@ -515,7 +613,7 @@ def draw():
                     outline=PANEL_LINE, width=1)
         d.text((cx + 3, cy + 13), "%d." % (i + 1), font=font(SANS_B, 11),
                fill=SOFT)
-        ten_scene(d, cx + 20, cy + 2, kind, color)
+        ten_scene(d, cx + 20, cy + 1, kind, color)
         tx = cx + 64
         twd = cell_w - 70
         fh = fit(d, head, font(SANS_B, 12), twd - 62, 10, SANS_B)
@@ -527,10 +625,10 @@ def draw():
         d.text((tx, cy + 30), src, font=font(SANS_O, 8), fill=SOFT)
 
     # ---- REGIONS
-    reg_y = 672
+    reg_y = 628
     section_head(d, MARGIN, reg_y, CW, "AROUND THE WORLD",
                  "one line each · region first")
-    row_h = 14
+    row_h = 13
     left = REGIONS[:12]
     right = REGIONS[12:]
     for col, items in ((0, left), (1, right)):
@@ -546,23 +644,29 @@ def draw():
             fr = fit(d, rest, font(SANS, 10), avail, 8, SANS)
             d.text((tx, ry), rest, font=fr, fill=INK)
 
-    # ---- BY THE NUMBERS
-    num_y = 868
-    section_head(d, MARGIN, num_y, CW, "BY THE NUMBERS")
-    bw = (CW - 5 * 6) // 6
+    # ---- WHERE IT HAPPENED (mini world map) + BY THE NUMBERS
+    num_y = 809
+    section_head(d, MARGIN, num_y, MAP_W, "WHERE IT HAPPENED",
+                 "pins mark the day's main stories")
+    section_head(d, MARGIN + MAP_W + 10, num_y, CW - MAP_W - 10,
+                 "BY THE NUMBERS")
+    draw_map(d)
+    nx0 = MARGIN + MAP_W + 10
+    nbw = (CW - MAP_W - 10 - 2 * 6) // 3
+    nbh = 52
     for i, (big, label) in enumerate(NUMBERS):
-        bx = MARGIN + i * (bw + 6)
-        by = num_y + 20
-        d.rectangle([bx, by, bx + bw, by + 34], fill=NAVY)
-        fb = fit(d, big, font(SANS_B, 16), bw - 10, 11, SANS_B)
-        d.text((bx + (bw - d.textlength(big, font=fb)) / 2, by + 2), big,
+        bx = nx0 + (i % 3) * (nbw + 6)
+        by = num_y + 16 + (i // 3) * (nbh + 6)
+        d.rectangle([bx, by, bx + nbw, by + nbh], fill=NAVY)
+        fb = fit(d, big, font(SANS_B, 16), nbw - 10, 11, SANS_B)
+        d.text((bx + (nbw - d.textlength(big, font=fb)) / 2, by + 6), big,
                font=fb, fill=(255, 255, 255))
-        fl = fit(d, label, font(SANS, 9), bw - 8, 8, SANS)
-        d.text((bx + (bw - d.textlength(label, font=fl)) / 2, by + 20),
+        fl = fit(d, label, font(SANS, 9), nbw - 8, 8, SANS)
+        d.text((bx + (nbw - d.textlength(label, font=fl)) / 2, by + 30),
                label, font=fl, fill=(255, 255, 255))
 
     # ---- DATE-CHECK
-    dc_y = 924
+    dc_y = 943
     section_head(
         d, MARGIN, dc_y, CW,
         "DATE-CHECK — BIG STORIES LEFT OUT ON PURPOSE",
@@ -571,33 +675,26 @@ def draw():
     for i, (text, when) in enumerate(DATECHECK):
         col, row = i % 6, i // 6
         x = MARGIN + col * col_w
-        y = dc_y + 20 + row * 12
+        y = dc_y + 20 + row * 11
         item = text + " — " + when
         fi = fit(d, item, font(SANS, 8), col_w - 6, 7, SANS)
         d.text((x, y), item, font=fi, fill=SOFT)
 
-    # ---- footer
-    fy = 988
+    # ---- footer (legend only; sources are named on every story)
+    fy = 1008
     d.line([MARGIN, fy, W - MARGIN, fy], fill=RULE, width=2)
     f_leg = font(SANS_B, 9)
     lx = MARGIN
     for label, fill in (("OFFICIAL", GREEN), ("REPORTED", NAVY),
                         ("CLAIM", AMBER)):
-        bx = badge(d, lx, fy + 6, label)
+        bx = badge(d, lx, fy + 5, label)
         lx = bx + 4
         txt = {"OFFICIAL": "an authority's own word",
                "REPORTED": "carried by named outlets",
                "CLAIM": "one side's word, unverified"}[label]
         ft = font(SANS, 9)
-        d.text((lx, fy + 6), txt, font=ft, fill=SOFT)
+        d.text((lx, fy + 5), txt, font=ft, fill=SOFT)
         lx += int(d.textlength(txt, font=ft)) + 14
-    f_f = font(SANS, 8)
-    foot = ("Sources: Reuters, AP, CNN, USA Today, SpaceX, Newswire, QNC News, "
-            "Dunya, VOV, Sky Sports, Khel Now and others — 6 Dec 2026 editions.")
-    d.text((MARGIN, fy + 20), foot, font=f_f, fill=SOFT)
-    foot2 = ("All 37 stories were first reported on 6 December 2026 in at least "
-             "one time zone. Date-check items were first reported 2–5 Dec.")
-    d.text((MARGIN, fy + 31), foot2, font=f_f, fill=SOFT)
 
     if BAD:
         print("BAD=%d" % len(BAD))
